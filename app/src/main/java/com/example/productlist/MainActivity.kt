@@ -1,5 +1,6 @@
 package com.example.productlist
 
+
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -29,6 +30,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +45,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.productlist.data.AppDatabase
+import com.example.productlist.data.LampDao
+import com.example.productlist.data.LampEntity
+import com.example.productlist.data.toEntity
+import com.example.productlist.data.toModel
 import com.example.productlist.ui.theme.ProductListTheme
 
 class MainActivity : ComponentActivity() {
@@ -50,14 +61,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             ProductListTheme {
                 val context = LocalContext.current
-                val viewModel: LampViewModel = viewModel()
+                val database =remember { AppDatabase.getDatabase(context) }
+                val viewModel: LampViewModel = viewModel(
+                    factory = LampViewModel.factory(context)
+                )
+                val lampsFromDB by viewModel.lampsFromDB.collectAsState()
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     floatingActionButton = {
                         FloatingActionButton(
                             shape = CircleShape,
                             containerColor = Color.Cyan,
-                            onClick = { viewModel.addLamp() },
+                            onClick = { viewModel.addLamp(Lamp( title = "lamp1", price = 100.0, photoId = R.drawable.lamp1)) },
                         ) {
                             Text(
                                 text = "+",
@@ -68,7 +83,7 @@ class MainActivity : ComponentActivity() {
                     }
                 ) { innerPadding ->
                     lampsList(
-                        lampsList = viewModel.lampList,
+                        lampsFromDB = lampsFromDB.map { it.toModel()},
                         modifier = Modifier.padding(innerPadding),
                         onItemClick = { currLamp ->
                             Toast.makeText(
@@ -92,18 +107,21 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun lampsList(
-    lampsList: List<Lamp>,
+    lampsFromDB: List<Lamp>,
     modifier: Modifier = Modifier,
     onItemClick: (Lamp) -> Unit,
     onItemLongClick: (Lamp) -> Unit,
     onFavoriteClick: (Lamp) -> Unit
 ) {
+
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(lampsList, key = { it.id }) { currentLamp ->
+
+        items(lampsFromDB, key = { it.id }) { currentLamp ->
             lampItem(
                 lamp = currentLamp,
                 onItemClick = onItemClick,
@@ -177,12 +195,12 @@ fun lampItem(
 fun GreetingPreview() {
     ProductListTheme {
         val sample = listOf(
-            Lamp(title = "lamp1", price = 100.0, photoId = R.drawable.lamp1),
-            Lamp(title = "lamp2", price = 99.9, photoId = R.drawable.lamp2, isInCard = true),
-            Lamp(title = "lamp3", price = 79.9, photoId = R.drawable.lamp3),
+            Lamp(id = "1", title = "lamp1", price = 100.0, photoId = R.drawable.lamp1),
+            Lamp(id = "2", title = "lamp2", price = 99.9, photoId = R.drawable.lamp2, isInCard = true),
+            Lamp(id = "3", title = "lamp3", price = 79.9, photoId = R.drawable.lamp3),
         )
         lampsList(
-            lampsList = sample,
+            lampsFromDB = sample,
             onItemClick = {},
             onItemLongClick = {},
             onFavoriteClick = {}
