@@ -27,4 +27,8 @@ interface LampDao {
 
     @Query("DELETE FROM lamps")
     suspend fun deleteAll()
+
+    @Query("UPDATE lamps SET isInCard = :value WHERE id = :id")
+    suspend fun toggleFavorite(id: String, value: Boolean)
+
 }

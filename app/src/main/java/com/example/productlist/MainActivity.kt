@@ -1,7 +1,9 @@
 package com.example.productlist
 
 
+import android.inputmethodservice.Keyboard
 import android.os.Bundle
+import android.widget.Button
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
@@ -68,10 +71,11 @@ class MainActivity : ComponentActivity() {
                 val lampsFromDB by viewModel.lampsFromDB.collectAsState()
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
+
                     floatingActionButton = {
                         FloatingActionButton(
                             shape = CircleShape,
-                            containerColor = Color.Cyan,
+                            containerColor = Color(red = 0.6f, green = 1f, blue = 0.8f, alpha = 1f),
                             onClick = { viewModel.addLamp(Lamp( title = "lamp1", price = 100.0, photoId = R.drawable.lamp1)) },
                         ) {
                             Text(
@@ -80,25 +84,47 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.padding(horizontal = 2.dp)
                             )
                         }
+
                     }
                 ) { innerPadding ->
-                    lampsList(
-                        lampsFromDB = lampsFromDB.map { it.toModel()},
-                        modifier = Modifier.padding(innerPadding),
-                        onItemClick = { currLamp ->
-                            Toast.makeText(
-                                context,
-                                "${currLamp.title} — ${currLamp.price}",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        },
-                        onItemLongClick = { lampToRemove ->
-                            viewModel.removeLamp(lampToRemove)
-                        },
-                        onFavoriteClick = { lamp ->
-                            viewModel.toggleFavorite(lamp)
-                        }
-                    )
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(innerPadding)
+                        ) {
+                            Button(
+                                onClick = { viewModel.removeAll() },
+
+                                ) {
+                                Image(
+                                    painter = painterResource(R.drawable.outline_delete_24),
+                                    contentDescription = "trash",
+                                    modifier = Modifier
+                                        .size(70.dp)
+                                        .clip(shape = CircleShape),
+                                    contentScale = ContentScale.FillBounds
+                                )
+                            }
+
+
+                        lampsList(
+                            lampsFromDB = lampsFromDB.map { it.toModel() },
+                            modifier = Modifier.padding(innerPadding),
+                            onItemClick = { currLamp ->
+                                Toast.makeText(
+                                    context,
+                                    "${currLamp.title} — ${currLamp.price}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            },
+                            onItemLongClick = { lampToRemove ->
+                                viewModel.removeLamp(lampToRemove)
+                            },
+                            onFavoriteClick = { lamp ->
+                                viewModel.toggleFavorite(lamp)
+                            }
+                        )
+}
                 }
             }
         }
@@ -179,7 +205,7 @@ fun lampItem(
                 Icon(
                     painter = painterResource(
                         if (lamp.isInCard) R.drawable.baseline_favorite_24
-                        else R.drawable.outline_arrow_drop_down_circle_24
+                        else R.drawable.outline_favorite_24
                     ),
                     contentDescription = if (lamp.isInCard) "Убрать из избранного"
                     else "В избранное",

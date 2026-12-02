@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.nio.file.Files.delete
 
 class LampViewModel(private val dao : LampDao) : ViewModel() {
 
@@ -48,13 +49,21 @@ class LampViewModel(private val dao : LampDao) : ViewModel() {
         lampList.add( lamp.toEntity())
         viewModelScope.launch {
         dao.insert(lamp.toEntity())
-}
+        }
     }
-    fun removeLamp(lamp: Lamp){ lampList.remove(lamp.toEntity())}
+    fun removeLamp(lamp: Lamp){
+        viewModelScope.launch {
+           dao.delete(lamp.toEntity())
+        }
+    }
+    fun removeAll(){
+        viewModelScope.launch {
+            dao.deleteAll()
+        }
+    }
     fun toggleFavorite(lamp: Lamp) {
-        val index = lampList.indexOfFirst { it.id == lamp.id }
-        if (index != -1) {
-            lampList[index] = lampList[index].copy(isInCard = !lampList[index].isInCard)
+        viewModelScope.launch {
+            dao.toggleFavorite(lamp.id,  !lamp.isInCard)
         }
     }
 }
