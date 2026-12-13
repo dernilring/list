@@ -1,70 +1,75 @@
 package com.example.productlist
 
 import android.content.Context
-import androidx.compose.runtime.mutableStateListOf
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.productlist.data.AppDatabase
 import com.example.productlist.data.LampDao
 import com.example.productlist.data.LampEntity
 import com.example.productlist.data.toEntity
+import com.example.productlist.data.toModel
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.nio.file.Files.delete
+import java.util.UUID
 
-class LampViewModel(private val dao : LampDao) : ViewModel() {
+class LampViewModel(private val dao: LampDao) : ViewModel() {
 
-    val lampList = mutableStateListOf(
-        LampEntity( id = "1", title = "lamp1", price = 100.0, photoId = R.drawable.lamp1),
-        LampEntity(id = "2", title ="lamp2", price = 99.9, photoId =  R.drawable.lamp2, ),
-        LampEntity(id = "3", title = "lamp3", price =79.9, photoId = R.drawable.lamp3 )
-    )
+    val lamps: StateFlow<List<Lamp>> = dao.getAll()
+        .map { entities -> entities.map { it.toModel() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val favorites: StateFlow<List<Lamp>> = dao.getFavorites()
+        .map { entities -> entities.map { it.toModel() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     init {
         viewModelScope.launch {
-            if (dao.getCount() == 0) dao.insertAll(lampList)
+            if (dao.getCount() == 0) dao.insertAll(DEFAULT_LAMPS)
         }
     }
 
-    companion object{
-        fun factory(context: Context) : ViewModelProvider.Factory = viewModelFactory {
+    fun addLamp(title: String, price: Double, photo: Bitmap?) {
+        val lamp = Lamp(
+            id = UUID.randomUUID().toString(),
+            title = title,
+            price = price,
+            photoId = R.drawable.image,
+            photo = photo
+        )
+        viewModelScope.launch { dao.insert(lamp.toEntity()) }
+    }
+
+    fun removeLamp(lamp: Lamp) = viewModelScope.launch {
+        dao.delete(lamp.toEntity())
+    }
+
+    fun removeAll() = viewModelScope.launch {
+        dao.deleteAll()
+    }
+
+    fun toggleFavorite(lamp: Lamp) = viewModelScope.launch {
+        dao.toggleFavorite(lamp.id, !lamp.isInCard)
+    }
+
+    companion object {
+
+        private val DEFAULT_LAMPS = listOf(
+            LampEntity("1", "Лампа настольная", 100.0, R.drawable.lamp1),
+            LampEntity("2", "Лампа-торшер", 99.9, R.drawable.lamp2),
+            LampEntity("3", "Лампа подвесная", 79.9, R.drawable.lamp3)
+        )
+
+        fun factory(context: Context): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 LampViewModel(AppDatabase.getDatabase(context).lampDao())
             }
-
-        }
-    }
-    val lampsFromDB= dao.getAll().stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-    )
-
-    fun addLamp(lamp: Lamp){
-        lampList.add( lamp.toEntity())
-        viewModelScope.launch {
-        dao.insert(lamp.toEntity())
-        }
-    }
-    fun removeLamp(lamp: Lamp){
-        viewModelScope.launch {
-           dao.delete(lamp.toEntity())
-        }
-    }
-    fun removeAll(){
-        viewModelScope.launch {
-            dao.deleteAll()
-        }
-    }
-    fun toggleFavorite(lamp: Lamp) {
-        viewModelScope.launch {
-            dao.toggleFavorite(lamp.id,  !lamp.isInCard)
         }
     }
 }
-

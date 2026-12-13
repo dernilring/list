@@ -1,61 +1,49 @@
 package com.example.productlist
 
-
-import android.inputmethodservice.Keyboard
 import android.os.Bundle
-import android.widget.Button
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.productlist.data.AppDatabase
-import com.example.productlist.data.LampDao
-import com.example.productlist.data.LampEntity
-import com.example.productlist.data.toEntity
-import com.example.productlist.data.toModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.productlist.screens.AddLampScreen
+import com.example.productlist.screens.LampList
 import com.example.productlist.ui.theme.ProductListTheme
+
+private const val ROUTE_ALL = "all"
+private const val ROUTE_FAVORITES = "favorites"
+private const val ROUTE_ADD = "add"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,173 +51,173 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             ProductListTheme {
-                val context = LocalContext.current
-                val database =remember { AppDatabase.getDatabase(context) }
-                val viewModel: LampViewModel = viewModel(
-                    factory = LampViewModel.factory(context)
-                )
-                val lampsFromDB by viewModel.lampsFromDB.collectAsState()
-                Scaffold(
-                    modifier = Modifier.fillMaxSize(),
+                val lampViewModel: LampViewModel = viewModel(factory = LampViewModel.factory(this))
+                App(viewModel = lampViewModel)
+            }
+        }
+    }
+}
 
-                    floatingActionButton = {
-                        FloatingActionButton(
-                            shape = CircleShape,
-                            containerColor = Color(red = 0.6f, green = 1f, blue = 0.8f, alpha = 1f),
-                            onClick = { viewModel.addLamp(Lamp( title = "lamp1", price = 100.0, photoId = R.drawable.lamp1)) },
-                        ) {
-                            Text(
-                                text = "+",
-                                fontSize = 24.sp,
-                                modifier = Modifier.padding(horizontal = 2.dp)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun App(viewModel: LampViewModel) {
+    val context = LocalContext.current
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val route = backStackEntry?.destination?.route ?: ROUTE_ALL
+
+    val lamps by viewModel.lamps.collectAsState()
+    val favorites by viewModel.favorites.collectAsState()
+
+    var showDeleteAllDialog by remember { mutableStateOf(false) }
+
+    val isAddScreen = route == ROUTE_ADD
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        when (route) {
+                            ROUTE_FAVORITES -> "Избранное"
+                            ROUTE_ADD -> "Новый товар"
+                            else -> "Товары"
+                        }
+                    )
+                },
+                navigationIcon = {
+                    if (isAddScreen) {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_arrow_back_24),
+                                contentDescription = "Назад"
                             )
                         }
-
                     }
-                ) { innerPadding ->
-
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                                .padding(innerPadding)
-                        ) {
-                            Button(
-                                onClick = { viewModel.removeAll() },
-
-                                ) {
-                                Image(
-                                    painter = painterResource(R.drawable.outline_delete_24),
-                                    contentDescription = "trash",
-                                    modifier = Modifier
-                                        .size(70.dp)
-                                        .clip(shape = CircleShape),
-                                    contentScale = ContentScale.FillBounds
-                                )
-                            }
-
-
-                        lampsList(
-                            lampsFromDB = lampsFromDB.map { it.toModel() },
-                            modifier = Modifier.padding(innerPadding),
-                            onItemClick = { currLamp ->
-                                Toast.makeText(
-                                    context,
-                                    "${currLamp.title} — ${currLamp.price}",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            },
-                            onItemLongClick = { lampToRemove ->
-                                viewModel.removeLamp(lampToRemove)
-                            },
-                            onFavoriteClick = { lamp ->
-                                viewModel.toggleFavorite(lamp)
-                            }
-                        )
-}
+                },
+                actions = {
+                    if (!isAddScreen) {
+                        IconButton(onClick = { showDeleteAllDialog = true }) {
+                            Icon(
+                                painter = painterResource(R.drawable.outline_delete_24),
+                                contentDescription = "Удалить все"
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            if (!isAddScreen) {
+                NavigationBar {
+                    NavigationBarItem(
+                        selected = route == ROUTE_ALL,
+                        onClick = { navController.navigateToTab(ROUTE_ALL) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_list_24),
+                                contentDescription = null
+                            )
+                        },
+                        label = { Text("Все") }
+                    )
+                    NavigationBarItem(
+                        selected = route == ROUTE_FAVORITES,
+                        onClick = { navController.navigateToTab(ROUTE_FAVORITES) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.outline_favorite_24),
+                                contentDescription = null
+                            )
+                        },
+                        label = { Text("Избранное") }
+                    )
+                }
+            }
+        },
+        floatingActionButton = {
+            if (!isAddScreen) {
+                FloatingActionButton(
+                    containerColor = Color.Blue,
+                    onClick = { navController.navigate(ROUTE_ADD) }
+                ) {
+                    Text("+", fontSize = 24.sp, modifier = Modifier.padding(horizontal = 2.dp))
                 }
             }
         }
-    }
-}
-
-@Composable
-fun lampsList(
-    lampsFromDB: List<Lamp>,
-    modifier: Modifier = Modifier,
-    onItemClick: (Lamp) -> Unit,
-    onItemLongClick: (Lamp) -> Unit,
-    onFavoriteClick: (Lamp) -> Unit
-) {
-
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-
-        items(lampsFromDB, key = { it.id }) { currentLamp ->
-            lampItem(
-                lamp = currentLamp,
-                onItemClick = onItemClick,
-                onItemLongClick = onItemLongClick,
-                onFavoriteClick = onFavoriteClick
-            )
-        }
-    }
-}
-
-@Composable
-fun lampItem(
-    lamp: Lamp,
-    onItemClick: (Lamp) -> Unit,
-    onItemLongClick: (Lamp) -> Unit,
-    onFavoriteClick: (Lamp) -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = { onItemClick(lamp) },
-                onLongClick = { onItemLongClick(lamp) }
-            ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.LightGray)
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = ROUTE_ALL,
+            modifier = Modifier.padding(innerPadding)
         ) {
-            Image(
-                painter = painterResource(lamp.photoId),
-                contentDescription = lamp.title,
-                modifier = Modifier
-                    .size(70.dp)
-                    .clip(shape = CircleShape),
-                contentScale = ContentScale.FillBounds
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = lamp.title,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "${lamp.price}",
-                    fontSize = 14.sp
+            composable(ROUTE_ALL) {
+                LampList(
+                    lamps = lamps,
+                    emptyText = "Список пуст — добавьте товар кнопкой «+»",
+                    onItemClick = { lamp ->
+                        Toast.makeText(
+                            context,
+                            "${lamp.title} — ${lamp.price}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    },
+                    onItemLongClick = { viewModel.removeLamp(it) },
+                    onFavoriteClick = { viewModel.toggleFavorite(it) }
                 )
             }
-            IconButton(onClick = { onFavoriteClick(lamp) }) {
-                Icon(
-                    painter = painterResource(
-                        if (lamp.isInCard) R.drawable.baseline_favorite_24
-                        else R.drawable.outline_favorite_24
-                    ),
-                    contentDescription = if (lamp.isInCard) "Убрать из избранного"
-                    else "В избранное",
-                    tint = if (lamp.isInCard) Color.Red else Color.DarkGray
+            composable(ROUTE_FAVORITES) {
+                LampList(
+                    lamps = favorites,
+                    emptyText = "В избранном пока пусто — нажмите на сердечко в списке",
+                    onItemClick = { lamp ->
+                        Toast.makeText(
+                            context,
+                            "${lamp.title} — ${lamp.price}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    },
+                    onItemLongClick = { viewModel.removeLamp(it) },
+                    onFavoriteClick = { viewModel.toggleFavorite(it) }
+                )
+            }
+            composable(ROUTE_ADD) {
+                AddLampScreen(
+                    onSave = { title, price, photo ->
+                        viewModel.addLamp(title, price, photo)
+                        navController.popBackStack()
+                    }
                 )
             }
         }
     }
+
+    if (showDeleteAllDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAllDialog = false },
+            title = { Text("Удалить все товары?") },
+            text = { Text("Список будет очищен полностью, избранное тоже.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.removeAll()
+                        showDeleteAllDialog = false
+                    }
+                ) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAllDialog = false }) { Text("Отмена") }
+            }
+        )
+    }
 }
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    ProductListTheme {
-        val sample = listOf(
-            Lamp(id = "1", title = "lamp1", price = 100.0, photoId = R.drawable.lamp1),
-            Lamp(id = "2", title = "lamp2", price = 99.9, photoId = R.drawable.lamp2, isInCard = true),
-            Lamp(id = "3", title = "lamp3", price = 79.9, photoId = R.drawable.lamp3),
-        )
-        lampsList(
-            lampsFromDB = sample,
-            onItemClick = {},
-            onItemLongClick = {},
-            onFavoriteClick = {}
-        )
+/** Переключение вкладок без роста стека навигации. */
+private fun NavHostController.navigateToTab(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }
